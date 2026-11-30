@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type PropsWithChildren, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { createLocalDemoSession } from '../../lib/api';
+import { createLocalDemoSession, loginWithCredentials } from '../../lib/api';
 import {
   clearLocalDemoSession,
   clearOfflineAuthIdentity,
@@ -20,6 +20,7 @@ interface AuthContextValue {
   session: AppSession | null;
   loading: boolean;
   startDemo: (role: 'student' | 'teacher') => Promise<void>;
+  signInWithCredentials: (userId: string, password: string, role: 'student' | 'teacher') => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -68,13 +69,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
     loading,
     startDemo: async (role) => {
       if (!localDemoEnabled) throw new Error('Local demonstration access is disabled in this build.');
-      clearLocalDemoSession();
-      clearOfflineAuthIdentity();
       if (supabase) {
         const { data, error } = await supabase.auth.getSession();
         if (error) throw error;
         if (data.session) {
-          throw new Error('Sign out of the real account before starting the local demo.');
+          const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
+          if (signOutError) throw signOutError;
         }
       }
       const response = await createLocalDemoSession(role);
@@ -83,6 +83,27 @@ export function AuthProvider({ children }: PropsWithChildren) {
         expires_at: response.expires_at,
         user: response.user,
       };
+      clearOfflineAuthIdentity();
+      saveLocalDemoSession(nextSession);
+      setSession(nextSession);
+      setLoading(false);
+    },
+    signInWithCredentials: async (userId, password, role) => {
+      if (supabase) {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        if (data.session) {
+          const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
+          if (signOutError) throw signOutError;
+        }
+      }
+      const response = await loginWithCredentials(userId, password, role);
+      const nextSession: AppSession = {
+        access_token: response.access_token,
+        expires_at: response.expires_at,
+        user: response.user,
+      };
+      clearOfflineAuthIdentity();
       saveLocalDemoSession(nextSession);
       setSession(nextSession);
       setLoading(false);
@@ -127,7 +148,7 @@ export function RequireRole({
 }>) {
   const { configured, session, loading } = useAuth();
 
-  if (!configured && !localDemoEnabled) return notConfigured ?? <AuthRequiredMessage />;
+  if (!configured && !localDemoEnabled && !session) return notConfigured ?? <AuthRequiredMessage />;
   if (loading) return checking ?? <div className="panel auth-state">Checking your sign-in…</div>;
   if (!session) return required ?? <AuthRequiredMessage portal={role} />;
 

@@ -1,6 +1,7 @@
 import { Languages, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { useLanguage } from '../i18n';
+import { useAuth } from '../components/auth/AuthProvider';
 
 const odiaLanguages = [
   { name: 'Santali', nativeName: 'ସାନ୍ତାଳୀ' },
@@ -22,12 +23,75 @@ const odiaLanguages = [
   { name: 'Bhunjia', nativeName: 'ଭୁଞ୍ଜିଆ' },
 ] as const;
 
+interface TeacherLanguageDetails {
+  description: string;
+  districts: string;
+  resources: string;
+}
+
+interface TeacherLanguagePlan {
+  confirmedLanguages: string[];
+  languageDetails: Record<string, TeacherLanguageDetails>;
+}
+
+const emptyLanguagePlan: TeacherLanguagePlan = { confirmedLanguages: [], languageDetails: {} };
+
+function isLanguageDetailsRecord(value: unknown): value is Record<string, TeacherLanguageDetails> {
+  return Boolean(value && typeof value === 'object' && Object.values(value).every((details) => details
+    && typeof details.description === 'string'
+    && typeof details.districts === 'string'
+    && typeof details.resources === 'string'));
+}
+
+function readLanguagePlan(userId: string): { plan: TeacherLanguagePlan; invalid: boolean } {
+  const serialized = localStorage.getItem(`sikhyasetu-teacher-language-plan:${userId}`);
+  if (!serialized) return { plan: emptyLanguagePlan, invalid: false };
+  try {
+    const value: unknown = JSON.parse(serialized);
+    if (!value || typeof value !== 'object') throw new Error('Invalid language plan.');
+    const plan = value as Partial<TeacherLanguagePlan>;
+    if (!Array.isArray(plan.confirmedLanguages)
+      || !plan.confirmedLanguages.every((name) => odiaLanguages.some((item) => item.name === name))
+      || !isLanguageDetailsRecord(plan.languageDetails)) {
+      throw new Error('Invalid language plan.');
+    }
+    return {
+      plan: {
+        confirmedLanguages: plan.confirmedLanguages,
+        languageDetails: plan.languageDetails,
+      },
+      invalid: false,
+    };
+  } catch {
+    return { plan: emptyLanguagePlan, invalid: true };
+  }
+}
+
 export function TeacherLanguagesPage() {
   const { language, t } = useLanguage();
-  const [confirmedLanguages, setConfirmedLanguages] = useState<Set<string>>(new Set());
+  const { session } = useAuth();
+  const ownerId = session?.user.id ?? 'local-teacher';
+  const [initialPlan] = useState(() => readLanguagePlan(ownerId));
+  const [confirmedLanguages, setConfirmedLanguages] = useState<Set<string>>(
+    () => new Set(initialPlan.plan.confirmedLanguages),
+  );
   const [selectedLanguage, setSelectedLanguage] = useState<typeof odiaLanguages[number] | null>(null);
-  const [languageDetails, setLanguageDetails] = useState<Record<string, { description: string; districts: string; resources: string }>>({});
+  const [languageDetails, setLanguageDetails] = useState(initialPlan.plan.languageDetails);
+  const [storageError, setStorageError] = useState(initialPlan.invalid);
   const [form, setForm] = useState({ description: '', districts: '', resources: '' });
+
+  const savePlan = (next: TeacherLanguagePlan) => {
+    try {
+      localStorage.setItem(`sikhyasetu-teacher-language-plan:${ownerId}`, JSON.stringify(next));
+      setConfirmedLanguages(new Set(next.confirmedLanguages));
+      setLanguageDetails(next.languageDetails);
+      setStorageError(false);
+      return true;
+    } catch {
+      setStorageError(true);
+      return false;
+    }
+  };
 
   const openDetails = (item: typeof odiaLanguages[number]) => {
     setSelectedLanguage(item);
@@ -36,8 +100,10 @@ export function TeacherLanguagesPage() {
 
   const saveDetails = () => {
     if (!selectedLanguage) return;
-    setLanguageDetails((current) => ({ ...current, [selectedLanguage.name]: form }));
-    setSelectedLanguage(null);
+    if (savePlan({
+      confirmedLanguages: [...confirmedLanguages],
+      languageDetails: { ...languageDetails, [selectedLanguage.name]: form },
+    })) setSelectedLanguage(null);
   };
 
   return (
@@ -46,6 +112,7 @@ export function TeacherLanguagesPage() {
         <p className="text-sm uppercase tracking-[0.3em] text-cyan-300">{t('teacherPortal')}</p>
         <h1 className="mt-2 text-3xl font-bold text-white">{t('teacherLanguagesTitle')}</h1>
         <p className="mt-2 max-w-3xl text-slate-300">{t('teacherLanguagesSubtitle')}</p>
+        {storageError && <p className="error-panel mt-4" role="alert">{t('teacherLanguageStorageError')}</p>}
       </div>
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-label={t('teacherLanguagesTitle')}>
         {odiaLanguages.map((item, index) => (
@@ -67,11 +134,12 @@ export function TeacherLanguagesPage() {
                 }`}
                 aria-pressed={confirmedLanguages.has(item.name)}
                 onClick={() => {
-                  setConfirmedLanguages((current) => {
-                    const next = new Set(current);
-                    if (next.has(item.name)) next.delete(item.name);
-                    else next.add(item.name);
-                    return next;
+                  const next = new Set(confirmedLanguages);
+                  if (next.has(item.name)) next.delete(item.name);
+                  else next.add(item.name);
+                  savePlan({
+                    confirmedLanguages: [...next],
+                    languageDetails,
                   });
                 }}
               >

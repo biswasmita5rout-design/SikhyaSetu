@@ -1,7 +1,7 @@
-import { LoaderCircle, Mic, MicOff, Send, Volume2 } from 'lucide-react';
+import { Check, LoaderCircle, Mic, MicOff, Save, Send, Volume2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { LearningCompanion } from '../components/avatar/LearningCompanion';
-import { askAgent, synthesizeSpeech } from '../lib/api';
+import { askAgent, fetchHealth, synthesizeSpeech } from '../lib/api';
 import { playBase64Audio, stopBase64Audio, type AudioPlayback } from '../lib/audio';
 import type { AgentContextMessage, AgentResponse, StudentProfile } from '../types';
 import { useLanguage } from '../i18n';
@@ -18,6 +18,8 @@ const prompts = [
   { label: 'Help with fractions', text: 'Can you explain fractions?' },
   { label: 'What is a cell?', text: 'What is a cell?' },
 ];
+type AiAvailability = 'checking' | 'configured' | 'missing-key' | 'unavailable';
+
 export function AskMitraPage() {
   const { language, t } = useLanguage();
   const { session } = useAuth();
@@ -28,9 +30,13 @@ export function AskMitraPage() {
   const [conversation, setConversation] = useState<AgentContextMessage[]>([]);
   const [savedExchanges, setSavedExchanges] = useState<Awaited<ReturnType<typeof getMitraExchanges>>>([]);
   const [pendingQuestion, setPendingQuestion] = useState('');
+  const [answerRequestId, setAnswerRequestId] = useState('');
+  const [answerSaved, setAnswerSaved] = useState(false);
+  const [savingAnswer, setSavingAnswer] = useState(false);
   const [profileLoading, setProfileLoading] = useState(true);
   const [loading, setLoading] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
+  const [aiAvailability, setAiAvailability] = useState<AiAvailability>('checking');
   const [error, setError] = useState<string | null>(null);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
@@ -44,6 +50,7 @@ export function AskMitraPage() {
   useEffect(() => {
     setConversation([]);
     setAnswer(null);
+    setAnswerSaved(false);
     setPendingQuestion('');
     setProfile(null);
     setProfileLoading(true);
@@ -74,6 +81,8 @@ export function AskMitraPage() {
           source: 'saved_offline',
           saved_from: latest.response.saved_from ?? (latest.response.source === 'saved_offline' ? 'local_curriculum' : latest.response.source),
         });
+        setAnswerRequestId(latest.request_id);
+        setAnswerSaved(true);
         setPendingQuestion('');
       }
     }).catch((reason: unknown) => {
@@ -93,6 +102,21 @@ export function AskMitraPage() {
       window.removeEventListener('offline', updateOnline);
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!online) {
+      setAiAvailability('unavailable');
+      return () => { active = false; };
+    }
+    setAiAvailability('checking');
+    fetchHealth().then(({ ai_available: aiAvailable }) => {
+      if (active) setAiAvailability(aiAvailable ? 'configured' : 'missing-key');
+    }).catch(() => {
+      if (active) setAiAvailability('unavailable');
+    });
+    return () => { active = false; };
+  }, [online]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
@@ -166,6 +190,7 @@ export function AskMitraPage() {
     setVoiceError(null);
     setSpeechInputNotice(null);
     setAnswer(null);
+    setAnswerSaved(false);
     setPendingQuestion(text);
     const controller = new AbortController();
     const requestId = crypto.randomUUID();
@@ -181,8 +206,7 @@ export function AskMitraPage() {
             ? 'ଏହି ପ୍ରଶ୍ନର ଉତ୍ତର ଏହି ଡିଭାଇସ୍‌ରେ ସଂରକ୍ଷିତ ନାହିଁ। ପୂର୍ବରୁ ସଂରକ୍ଷିତ ଉତ୍ତର ବାଛନ୍ତୁ କିମ୍ବା ସଂଯୋଗ ଫେରିଲେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।'
             : 'That answer is not saved on this device. Choose a saved answer or reconnect and ask Mitra again.'); })();
       }
-      await cacheMitraExchange({ request_id: requestId, student_id: studentId, question: text, response: result });
-      setSavedExchanges(await getMitraExchanges(studentId));
+      setAnswerRequestId(requestId);
       setAnswer({ ...result, language });
       setConversation((current) => ([
         ...current,
@@ -213,10 +237,32 @@ export function AskMitraPage() {
       source: 'saved_offline',
       saved_from: exchange.response.saved_from ?? (exchange.response.source === 'saved_offline' ? 'local_curriculum' : exchange.response.source),
     });
+    setAnswerRequestId(exchange.request_id);
+    setAnswerSaved(true);
     setConversation(savedExchanges.slice(0, index + 1).flatMap((item) => [
       { role: 'user' as const, content: item.question },
       { role: 'assistant' as const, content: item.response.answer },
     ]).slice(-40));
+  };
+
+  const saveAnswer = async () => {
+    if (!answer || !studentId || answerSaved || savingAnswer) return;
+    setSavingAnswer(true);
+    setError(null);
+    try {
+      await cacheMitraExchange({
+        request_id: answerRequestId || crypto.randomUUID(),
+        student_id: studentId,
+        question: answer.question,
+        response: answer,
+      });
+      setSavedExchanges(await getMitraExchanges(studentId));
+      setAnswerSaved(true);
+    } catch (reason) {
+      setError(reason instanceof Error ? `${t('saveAnswerFailed')} ${reason.message}` : t('saveAnswerFailed'));
+    } finally {
+      setSavingAnswer(false);
+    }
   };
 
   const stopSpeech = () => {
@@ -288,8 +334,17 @@ export function AskMitraPage() {
         <section className="panel chat-panel">
           <div className="chat-head">
             <LearningCompanion compact message={language === 'or' ? 'ତୁମର ପ୍ରଶ୍ନ ପଚାର। ମିତ୍ର ସଂରକ୍ଷିତ ପାଠ ଓ ଶିକ୍ଷା ସେବାରୁ ସରଳ ଉତ୍ତର ଖୋଜିବ।' : 'Ask me. Mitra searches your lessons and learning service for a clear answer.'} language={language} />
-            <div><h2>{t('companion')}</h2><span className="agent-status">● {online ? t('readyLocalAgent') : t('mitraRequiresInternet')}</span></div>
+            <div><h2>{t('companion')}</h2><span className="agent-status">● {
+              !online ? t('mitraRequiresInternet')
+                : aiAvailability === 'configured' ? t('aiConfigured')
+                  : aiAvailability === 'missing-key' ? t('aiNeedsSetup')
+                    : aiAvailability === 'unavailable' ? t('aiServiceUnavailable')
+                      : t('checkingAi')
+            }</span></div>
           </div>
+          {online && aiAvailability === 'missing-key' && (
+            <p className="section-caption" role="status" style={{ padding: '0 18px 12px' }}>{t('aiSetupNotice')}</p>
+          )}
           <div className="chat-scroll" ref={scrollRef} aria-live="polite">
             {!conversation.length && !loading && !answer && (
               <div className="chat-message"><small>MITRA</small>{language === 'or' ? 'ନମସ୍କାର! ତୁମେ ଯେଉଁ ବିଷୟ ବୁଝିବାକୁ ଚାହୁଁଛ, ତାହା ପଚାର।' : `Hi ${profile?.name ?? 'there'}! What would you like to understand today?`}</div>
@@ -302,6 +357,10 @@ export function AskMitraPage() {
                 <small>{language === 'or' ? 'ମିତ୍ର' : 'MITRA'} · {t('mitraAnswer')}</small>
                 <span style={{ whiteSpace: 'pre-wrap' }}>{answer.answer}</span>
                 <button className={`secondary-button ${speaking ? 'speech-active' : ''}`} style={{ marginTop: 12 }} onClick={() => void speakAnswer()} aria-pressed={speaking && !speechPaused}><Volume2 size={14} /> {speaking ? speechPaused ? t('resumeSpeech') : t('pauseSpeech') : t('speakAnswer')}</button>
+                <button className="secondary-button" style={{ marginTop: 12 }} onClick={() => void saveAnswer()} disabled={answerSaved || savingAnswer}>
+                  {answerSaved ? <Check size={14} /> : <Save size={14} />}
+                  {savingAnswer ? t('working') : answerSaved ? t('answerSaved') : t('saveAnswer')}
+                </button>
                 {voiceError && <span style={{ display: 'block', marginTop: 8, color: '#9ba9c4', fontSize: 9 }}>{voiceError}</span>}
               </div>
             )}
@@ -311,7 +370,7 @@ export function AskMitraPage() {
             {prompts.map((prompt, index) => <button key={prompt.label} className="suggestion-chip" onClick={() => void sendQuestion(prompt.text)} disabled={loading || profileLoading || !profile}>{language === 'or' ? ['ମାଧ୍ୟାକର୍ଷଣ ବୁଝାନ୍ତୁ', 'ଭଗ୍ନାଂଶରେ ସାହାଯ୍ୟ', 'କୋଷ କ’ଣ?'][index] : prompt.label}</button>)}
           </div>
           <form className="chat-compose" onSubmit={(event) => { event.preventDefault(); void sendQuestion(); }}>
-            <textarea disabled={profileLoading || !profile} value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendQuestion(); } }} placeholder={language === 'or' ? t('askPlaceholderOdia') : t('askPlaceholderEnglish')} aria-label={t('askLearningQuestion')} />
+            <textarea disabled={profileLoading || !profile} maxLength={1000} value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendQuestion(); } }} placeholder={language === 'or' ? t('askPlaceholderOdia') : t('askPlaceholderEnglish')} aria-label={t('askLearningQuestion')} />
             <button type="button" className={`secondary-button${listening ? ' speech-active' : ''}`} aria-label={listening ? t('speechInputStop') : t('speechInputStart')} aria-pressed={listening} title={listening ? t('speechInputStop') : t('speechInputStart')} disabled={profileLoading || !profile || loading} onClick={startSpeechInput}>{listening ? <MicOff size={16} /> : <Mic size={16} />}</button>
             <button type="submit" className="primary-button" aria-label={t('sendQuestion')} disabled={loading || profileLoading || !profile || !question.trim()}><Send size={16} /></button>
           </form>

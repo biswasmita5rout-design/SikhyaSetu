@@ -1,0 +1,204 @@
+{
+  "topics": [
+    {
+      "id": "fractions",
+      "title": "Fractions",
+      "skill": "mathematics",
+      "summary": "Fractions represent equal parts of a whole and are used in everyday measurements.",
+      "language": {
+        "en": {
+          "concept": "A fraction is a number that shows how many equal parts of a whole are taken. For example, 3/4 means three out of four equal parts. When the denominator is the same, add or subtract the numerators.",
+          "practice": [
+            {
+              "question": "Which fraction is greater: 2/5 or 3/5?",
+              "choices": ["2/5", "3/5", "They are equal", "Cannot tell"],
+              "answer": "3/5"
+            },
+            {
+              "question": "What is 1/4 + 1/4?",
+              "choices": ["1/8", "2/4", "1/2", "3/4"],
+              "answer": "2/4"
+            }
+          ]
+        },
+        "or": {
+          "title": "ଭଗ୍ନାଂଶ",
+          "summary": "ଭଗ୍ନାଂଶ ସମ୍ପୂର୍ଣ୍ଣ ବସ୍ତୁର ସମାନ ଅଂଶକୁ ଦର୍ଶାଏ।",
+          "concept": "ଭଗ୍ନାଂଶ ହେଉଛି ଏକ ସମ୍ପୂର୍ଣ୍ଣ ବସ୍ତୁର ସମାନ ଅଂଶମାନଙ୍କ ମଧ୍ୟରୁ କେତେଟି ନିଆଯାଇଛି ତାହା ଦର୍ଶାଉଥିବା ସଂଖ୍ୟା। ଉଦାହରଣ ସ୍ୱରୂପ, 3/4 ଅର୍ଥ ଚାରିଟି ସମାନ ଅଂଶରୁ ତିନୋଟି ଅଂଶ। ହର ସମାନ ହେଲେ ଲବଗୁଡ଼ିକୁ ଯୋଗ କିମ୍ବା ବିୟୋଗ କରନ୍ତୁ।",
+          "practice": [
+            {
+              "question": "କେଉଁ ଭଗ୍ନାଂଶ ଅଧିକ: 2/5 କି 3/5?",
+              "choices": ["2/5", "3/5", "ସମାନ", "କହିବାକୁ ଅସମ୍ଭବ"],
+              "answer": "3/5"
+            },
+            {
+              "question": "1/4 + 1/4 = ?",
+              "choices": ["1/8", "2/4", "1/2", "3/4"],
+              "answer": "2/4"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "force",
+      "title": "Force and Motion",
+      "skill": "science",
+      "summary": "Force changes motion, and friction resists movement.",
+      "language": {
+        "en": {
+          "concept": "A force is a push or pull that can change the speed, direction, or shape of an object. Friction is the contact force that resists motion between surfaces.",
+          "practice": [
+            {
+              "question": "Which force slows a moving bicycle on the road?",
+              "choices": ["Gravity", "Friction", "Magnetism", "Light"],
+              "answer": "Friction"
+            },
+            {
+              "question": "A push or pull is called:",
+              "choices": ["Energy", "Force", "Mass", "Volume"],
+              "answer": "Force"
+            }
+          ]
+        },
+        "or": {
+          "title": "ବଳ ଓ ଗତି",
+          "summary": "ବଳ ଗତିକୁ ବଦଳାଏ, ଘର୍ଷଣ ଗତିକୁ ବାଧା ଦିଏ।",
+          "concept": "ବଳ ହେଉଛି ଠେଲିବା କିମ୍ବା ଟାଣିବା, ଯାହା ଏକ ବସ୍ତୁର ବେଗ, ଦିଗ କିମ୍ବା ଆକାର ବଦଳାଇପାରେ। ଦୁଇଟି ପୃଷ୍ଠ ପରସ୍ପର ସଂସ୍ପର୍ଶରେ ଗତି କଲେ ଘର୍ଷଣ ବଳ ସେହି ଗତିକୁ ବିରୋଧ କରେ।",
+          "practice": [
+            {
+              "question": "ରାସ୍ତାରେ ଚାଲୁଥିବା ସାଇକେଲ୍‌କୁ କେଉଁ ବଳ ଧୀର କରେ?",
+              "choices": ["ମାଧ୍ୟାକର୍ଷଣ", "ଘର୍ଷଣ", "ଚୁମ୍ବକୀୟ ବଳ", "ଆଲୋକ"],
+              "answer": "ଘର୍ଷଣ"
+            },
+            {
+              "question": "ଠେଲିବା କିମ୍ବା ଟାଣିବାକୁ କ’ଣ କୁହାଯାଏ?",
+              "choices": ["ଶକ୍ତି", "ବଳ", "ବସ୍ତୁତ୍ୱ", "ଆୟତନ"],
+              "answer": "ବଳ"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cell-structure",
+      "title": "Cell Structure",
+      "skill": "science",
+      "summary": "Cells are the basic units of life and contain specialized parts.",
+      "language": {
+        "en": {
+          "concept": "Cells are the smallest units of life. The nucleus controls cell activities, the membrane controls entry and exit, and chloroplasts help plants make food.",
+          "practice": [
+            {
+              "question": "Which part of the cell contains genetic material?",
+              "choices": ["Cell wall", "Nucleus", "Cytoplasm", "Vacuole"],
+              "answer": "Nucleus"
+            },
+            {
+              "question": "Which structure helps plant cells make food?",
+              "choices": ["Cell membrane", "Chloroplast", "Ribosome", "Mitochondria"],
+              "answer": "Chloroplast"
+            }
+          ]
+        },
+        "or": {
+          "title": "କୋଷର ଗଠନ",
+          "summary": "କୋଷ ହେଉଛି ଜୀବନର ମୌଳିକ ଏକକ; ଏଥିରେ ବିଭିନ୍ନ ଅଂଶ ରହିଛି।",
+          "concept": "କୋଷ ହେଉଛି ଜୀବନର ସବୁଠାରୁ ଛୋଟ ମୌଳିକ ଏକକ। କୋଷର କେନ୍ଦ୍ରକ ଏହାର କାର୍ଯ୍ୟ ନିୟନ୍ତ୍ରଣ କରେ। କୋଷଝିଲ୍ଲୀ ଭିତରକୁ ଓ ବାହାରକୁ ପଦାର୍ଥର ଯାତାୟାତ ନିୟନ୍ତ୍ରଣ କରେ, ଏବଂ ହରିତଲବକ ଉଦ୍ଭିଦକୁ ଖାଦ୍ୟ ତିଆରିରେ ସାହାଯ୍ୟ କରେ।",
+          "practice": [
+            {
+              "question": "କୋଷର କେଉଁ ଅଂଶରେ ବଂଶଗତ ସୂଚନା ରହିଥାଏ?",
+              "choices": ["କୋଷଭିତ୍ତି", "କେନ୍ଦ୍ରକ", "କୋଷଦ୍ରବ୍ୟ", "ରସଧାନୀ"],
+              "answer": "କେନ୍ଦ୍ରକ"
+            },
+            {
+              "question": "ଉଦ୍ଭିଦ କୋଷର କେଉଁ ଅଂଶ ଖାଦ୍ୟ ତିଆରିରେ ସାହାଯ୍ୟ କରେ?",
+              "choices": ["କୋଷଝିଲ୍ଲୀ", "ହରିତଲବକ", "ରାଇବୋସୋମ୍", "ମାଇଟୋକଣ୍ଡ୍ରିଆ"],
+              "answer": "ହରିତଲବକ"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "biodiversity",
+      "title": "Biodiversity",
+      "skill": "science",
+      "summary": "Biodiversity means variety of life and interdependence in nature.",
+      "language": {
+        "en": {
+          "concept": "Biodiversity is the variety of living organisms in an ecosystem. Different species depend on one another for food, shelter, and balance.",
+          "practice": [
+            {
+              "question": "Why is biodiversity important?",
+              "choices": ["It makes forests smaller", "It keeps ecosystems balanced", "It removes sunlight", "It stops rain"],
+              "answer": "It keeps ecosystems balanced"
+            },
+            {
+              "question": "A living thing that makes its own food is a:",
+              "choices": ["Consumer", "Producer", "Predator", "Scavenger"],
+              "answer": "Producer"
+            }
+          ]
+        },
+        "or": {
+          "title": "ଜୀବବିବିଧତା",
+          "summary": "ଜୀବବିବିଧତା ପ୍ରକୃତିରେ ଜୀବନର ବିଭିନ୍ନତାକୁ ଦର୍ଶାଏ।",
+          "concept": "ଜୀବବିବିଧତା ହେଉଛି ଏକ ପରିବେଶତନ୍ତ୍ରରେ ଥିବା ବିଭିନ୍ନ ପ୍ରକାରର ଜୀବମାନଙ୍କର ସମୁଦାୟ। ଖାଦ୍ୟ, ଆଶ୍ରୟ ଓ ପରିବେଶର ସନ୍ତୁଳନ ପାଇଁ ବିଭିନ୍ନ ପ୍ରଜାତି ପରସ୍ପର ଉପରେ ନିର୍ଭର କରନ୍ତି।",
+          "practice": [
+            {
+              "question": "ଜୀବବିବିଧତା କାହିଁକି ଗୁରୁତ୍ୱପୂର୍ଣ୍ଣ?",
+              "choices": ["ଏହା ଜଙ୍ଗଲକୁ ଛୋଟ କରେ", "ଏହା ପରିବେଶର ସନ୍ତୁଳନ ରଖେ", "ଏହା ସୂର୍ଯ୍ୟାଲୋକ ହଟାଏ", "ଏହା ବର୍ଷା ବନ୍ଦ କରେ"],
+              "answer": "ଏହା ପରିବେଶର ସନ୍ତୁଳନ ରଖେ"
+            },
+            {
+              "question": "ଯେଉଁ ଜୀବି ନିଜେ ଖାଦ୍ୟ ସୃଷ୍ଟି କରେ, ସେହିକୁ କୁହାଯାଏ:",
+              "choices": ["ଖାଉଥିବା ଜୀବ", "ଉତ୍ପାଦକ", "ଶିକାରୀ", "ମୃତଜୀବୀ"],
+              "answer": "ଉତ୍ପାଦକ"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "gravitation",
+      "title": "Gravitation",
+      "skill": "science",
+      "summary": "Gravity is the attractive force between objects with mass.",
+      "language": {
+        "en": {
+          "concept": "Gravitation is the force of attraction between objects that have mass. Earth's gravity pulls objects toward its centre, which is why a dropped object falls to the ground.",
+          "practice": [
+            {
+              "question": "What makes a dropped ball fall toward the ground?",
+              "choices": ["Friction", "Gravity", "Magnetism", "Sound"],
+              "answer": "Gravity"
+            },
+            {
+              "question": "Earth's gravity pulls objects mainly toward:",
+              "choices": ["The sky", "The Moon", "Earth's centre", "The equator"],
+              "answer": "Earth's centre"
+            }
+          ]
+        },
+        "or": {
+          "title": "ମାଧ୍ୟାକର୍ଷଣ",
+          "summary": "ବସ୍ତୁତ୍ୱ ଥିବା ବସ୍ତୁମାନଙ୍କ ମଧ୍ୟରେ ଆକର୍ଷଣ ବଳ କାମ କରେ।",
+          "concept": "ମାଧ୍ୟାକର୍ଷଣ ହେଉଛି ବସ୍ତୁତ୍ୱ ଥିବା ବସ୍ତୁମାନଙ୍କ ମଧ୍ୟରେ କାମ କରୁଥିବା ଆକର୍ଷଣ ବଳ। ପୃଥିବୀର ମାଧ୍ୟାକର୍ଷଣ ବସ୍ତୁମାନଙ୍କୁ ଏହାର କେନ୍ଦ୍ର ଆଡ଼କୁ ଟାଣେ; ତେଣୁ ଛାଡ଼ିଦିଆ ବସ୍ତୁ ତଳକୁ ପଡ଼େ।",
+          "practice": [
+            {
+              "question": "ଛାଡ଼ିଦେଲେ ବଲ୍‌ଟି ତଳକୁ ପଡ଼ିବାର କାରଣ କ'ଣ?",
+              "choices": ["ଘର୍ଷଣ", "ମାଧ୍ୟାକର୍ଷଣ", "ଚୁମ୍ବକୀୟ ବଳ", "ଶବ୍ଦ"],
+              "answer": "ମାଧ୍ୟାକର୍ଷଣ"
+            },
+            {
+              "question": "ପୃଥିବୀର ମାଧ୍ୟାକର୍ଷଣ ବସ୍ତୁମାନଙ୍କୁ କେଉଁ ଆଡ଼କୁ ଟାଣେ?",
+              "choices": ["ଆକାଶ ଆଡ଼କୁ", "ଚନ୍ଦ୍ର ଆଡ଼କୁ", "ପୃଥିବୀର କେନ୍ଦ୍ର ଆଡ଼କୁ", "ଭୂମଧ୍ୟ ରେଖା ଆଡ଼କୁ"],
+              "answer": "ପୃଥିବୀର କେନ୍ଦ୍ର ଆଡ଼କୁ"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

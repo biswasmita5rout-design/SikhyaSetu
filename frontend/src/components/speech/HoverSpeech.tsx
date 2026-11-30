@@ -50,6 +50,8 @@ export function HoverSpeech() {
             return;
           } catch {
             if (request !== requestRef.current || targetRef.current !== target) return;
+            speakWithSystemVoice(text, language);
+            return;
           }
         }
         speakWithSystemVoice(text, language);

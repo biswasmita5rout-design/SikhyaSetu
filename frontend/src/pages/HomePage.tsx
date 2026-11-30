@@ -6,6 +6,7 @@ import { rememberStudentId } from '../lib/offline';
 import { loadStudentProfile } from '../lib/studentData';
 import { useAuth } from '../components/auth/AuthProvider';
 import { useLanguage } from '../i18n';
+import { isLocalDemoSession } from '../lib/localDemo';
 
 const defaultForm: {
   name: string;
@@ -26,6 +27,7 @@ const defaultForm: {
 export function HomePage() {
   const { language, t, setLanguage } = useLanguage();
   const { session } = useAuth();
+  const localDemo = isLocalDemoSession(session);
   const navigate = useNavigate();
   const [form, setForm] = useState(() => ({ ...defaultForm, language }));
   const [loading, setLoading] = useState(false);
@@ -168,10 +170,10 @@ export function HomePage() {
 
           <button
             type="submit"
-            disabled={loading || !online}
+            disabled={loading || (!online && !localDemo)}
             className="primary-button"
           >
-            {loading ? t('savingProfile') : !online ? t('connectToSave') : t('saveProfile')}
+            {loading ? t('savingProfile') : !online && !localDemo ? t('connectToSave') : t('saveProfile')}
             <ArrowRight size={18} />
           </button>
         </form>

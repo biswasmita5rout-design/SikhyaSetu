@@ -1,34 +1,33 @@
-# Supabase email OTP setup
+# Local sign-in and AI setup
 
-## Supabase dashboard
+## Local student and teacher sign-in
 
-1. Create a Supabase project and copy its **Project URL** and **publishable key** from **Project Settings → API Keys**. A legacy `anon`/public key is also supported. Never use a `secret` or `service_role` key in the frontend.
-2. In **Authentication → Sign In / Providers → Email**, enable email sign-in and email OTP. Use an email template that includes `{{ .Token }}` so the user receives a code for the app's code-entry form.
-3. Configure custom SMTP under **Project Settings → Authentication → SMTP Settings** for dependable delivery. Confirm the sender/domain with your provider and test its delivery limits.
-4. Set the Site URL to the frontend URL (local development: `http://localhost:5173`) and add the actual deployed frontend origins to the redirect allow list when deploying.
-5. Create or promote teacher accounts only via a trusted Supabase server/admin process by setting `app_metadata.role` to `teacher`. Never use editable `user_metadata` or frontend state as the authorization source.
+The sign-in page accepts a user ID and password. Configure both accounts in `backend/.env`:
 
-## Local environment
+- `STUDENT_LOGIN_USER_ID` and `STUDENT_LOGIN_PASSWORD`
+- `TEACHER_LOGIN_USER_ID` and `TEACHER_LOGIN_PASSWORD`
 
-- Frontend file: `frontend/.env.local`
-  - `VITE_SUPABASE_URL` — the Supabase Project URL.
-  - `VITE_SUPABASE_ANON_KEY` — the project's publishable key, or legacy anon/public key.
-  - `VITE_API_BASE_URL` — optional; defaults to `http://localhost:8000`.
-- Backend file: `backend/.env`
-  - `SUPABASE_URL` — the same Supabase Project URL.
-  - `SUPABASE_JWT_SECRET` — only for projects still signing access tokens with legacy HS256. Prefer asymmetric signing keys; leave this unset otherwise.
-  - `APP_ENV` — defaults to `production`; set to `development` only on a local development server.
-  - `DEMO_MODE` — defaults to `false`; set to `true` only when explicitly enabling the local demo.
-- Frontend `frontend/.env.local` may set `VITE_LOCAL_DEMO_ENABLED=true` to show separate local student and teacher demo actions. It is read only by the Vite development server; production builds never enable demo actions.
+The requested account IDs are set in the local backend environment. Keep passwords in `.env`, never in frontend code or committed files. The credential endpoint is available only when `APP_ENV=development`, `DEMO_MODE=true`, and the request is from loopback. Do not expose these shared demo credentials on a public server; use a production identity provider and unique passwords there.
 
-Copy the placeholder files `frontend/.env.example` and `backend/.env.example` to those local paths, then replace the placeholders. `.env` files are Git-ignored. Restart the frontend and backend after editing them. Do not share or commit either local file.
+`frontend/.env.local` should point its API proxy to the backend (`VITE_API_BASE_URL=http://127.0.0.1:8000`). `VITE_LOCAL_DEMO_ENABLED=true` is optional and enables the separate sample-data demo flow; it is not required for the configured user-ID logins.
 
-The frontend validates the URL and rejects Supabase secret/service-role keys before creating its single Supabase client. It uses Supabase `signInWithOtp` to request the email code and `verifyOtp` to exchange the submitted code for a session. Session persistence and token refresh are enabled by the SDK.
+## Open-ended AI answers
 
-The FastAPI service validates bearer JWT signature, issuer, audience, and expiry. Asymmetric JWTs are checked against the project's JWKS; legacy HS256 requires `SUPABASE_JWT_SECRET`. Student endpoints verify the authenticated subject owns the profile. Teacher endpoints require trusted `app_metadata.role` and only return students assigned to that teacher. The application database is SQLite, not Supabase Postgres, so Supabase RLS policies are not used; authorization is enforced by the API.
+Mitra uses the Gemini API from the backend for questions beyond the built-in lesson library. Add a valid `GEMINI_API_KEY` to `backend/.env`; keep it server-side and never add it to `frontend/.env.local`. `GEMINI_MODEL` may be set to choose a model and defaults to `gemini-2.5-flash`. Restart the backend after changing the environment.
 
-The API verifies access-token signatures, issuer, audience, and expiry against the project's signing keys. Do not enable demo-profile seeding for real learners. Without valid provider settings, the sign-in page explains which configuration item is missing or invalid and does not claim an OTP was sent.
+Without a Gemini key, the chatbot can still answer supported questions from its local Class 9 curriculum, but cannot provide general answers to arbitrary questions. AI replies are saved on this device only when the learner selects **Save answer**.
 
-## Isolated local demos
+## Run locally
 
-For a local walkthrough without email delivery, set `VITE_LOCAL_DEMO_ENABLED=true` in `frontend/.env.local` and set `APP_ENV=development` plus `DEMO_MODE=true` in `backend/.env`. Restart both development servers. The sign-in page offers role-specific demo actions; these do not use or change the OTP login form. The backend accepts demo tokens only while both backend flags are enabled and the request comes from loopback. Demo tokens are short-lived and held in backend memory. The student demo uses the reserved `local-demo-student` identity. The teacher demo uses a separate reserved teacher identity and two clearly named sample learners, one configured for Odia and one for English; these records are assigned only to the demo teacher. Demo data is isolated from Supabase users. Leave both demo flags disabled in production; the Vite production build suppresses demo actions regardless of the frontend flag.
+Install dependencies from `frontend/package-lock.json` and `backend/requirements.txt`, then start the services from their respective directories:
+
+- Frontend: `npm run dev` (port 4173)
+- Backend: `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`
+
+Copy `.env.example` files to `frontend/.env.local` and `backend/.env`, fill in local settings, and restart both services. These environment files are Git-ignored; do not share or commit them.
+
+## Optional Supabase bearer-token validation
+
+The backend can also validate Supabase bearer tokens for clients that already have a valid session. Set `SUPABASE_URL` in `backend/.env`; legacy HS256 tokens additionally require `SUPABASE_JWT_SECRET`, while asymmetric keys are verified against Supabase JWKS. The current sign-in page uses the local user-ID flow above and does not send email OTPs.
+
+Student API requests are restricted to the authenticated profile. Teacher endpoints require trusted `app_metadata.role` and only return students assigned to that teacher. The application database is SQLite, not Supabase Postgres, so API authorization is enforced by FastAPI rather than Supabase RLS.

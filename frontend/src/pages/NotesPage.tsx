@@ -6,10 +6,12 @@ import { getTopicLabel, useLanguage } from '../i18n';
 import { cacheNote, getCachedNote, getCachedNotes, getRememberedStudentId } from '../lib/offline';
 import { loadStudentProfile } from '../lib/studentData';
 import { useAuth } from '../components/auth/AuthProvider';
+import { isLocalDemoSession } from '../lib/localDemo';
 
 export function NotesPage() {
   const { language, t } = useLanguage();
   const { session } = useAuth();
+  const localDemo = isLocalDemoSession(session);
   const [studentId, setStudentId] = useState(() => session ? getRememberedStudentId(session.user.id) : '');
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [topic, setTopic] = useState('gravitation');
@@ -111,9 +113,9 @@ export function NotesPage() {
           {(profile?.skills ?? []).map((skill) => <option key={skill.topic} value={skill.topic}>{getTopicLabel(skill.topic, language)}</option>)}
           {!profile?.skills.length && ['fractions', 'force', 'cell-structure', 'biodiversity', 'gravitation'].map((id) => <option key={id} value={id}>{getTopicLabel(id, language)}</option>)}
         </select>
-        <p className="page-subtitle" role="status">{online ? t('notesOnlineMessage') : t('notesOfflineMessage')}</p>
+        <p className="page-subtitle" role="status">{localDemo ? t('localDemoNotesMessage') : online ? t('notesOnlineMessage') : t('notesOfflineMessage')}</p>
         {error && <div role="alert" className="error-panel" style={{ marginTop: 12 }}>{error}</div>}
-        <button className="primary-button" disabled={busy || !profile || !online} onClick={() => void createNotes()}><FileText size={15} />{busy ? t('creatingNotes') : t('generateNotes')}</button>
+        <button className="primary-button" disabled={busy || !profile || (!online && !localDemo)} onClick={() => void createNotes()}><FileText size={15} />{busy ? t('creatingNotes') : t('generateNotes')}</button>
         {notes && <div style={{ marginTop: 22 }}><div className="page-eyebrow">{t('generatedContent')}</div><pre className="lesson-copy" style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit' }}>{notes}</pre><button className="secondary-button" disabled={downloading} onClick={() => void download()}><Download size={15} /> {downloading ? t('downloadingNotes') : t('downloadNotes')}</button></div>}
         {savedNotes.length > 0 && <div style={{ marginTop: 22 }}>
           <h2 className="section-heading">{t('savedNotesOnDevice')}</h2>

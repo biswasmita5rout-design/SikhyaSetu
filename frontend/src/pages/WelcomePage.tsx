@@ -1,33 +1,15 @@
 import { ArrowRight, BookOpenCheck, Compass, GraduationCap, HeartHandshake, Sparkles, Wifi } from 'lucide-react';
 import { useCallback, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { LearningCompanion } from '../components/avatar/LearningCompanion';
 import { ThemeToggle } from '../components/theme/ThemeToggle';
 import { LanguageSelector } from '../components/layout/LanguageSelector';
 import { LandingWaveDetector } from '../components/landing/LandingWaveDetector';
-import { useAuth } from '../components/auth/AuthProvider';
 import { useLanguage } from '../i18n';
 
 export function WelcomePage() {
   const { t } = useLanguage();
-  const { demoEnabled, startDemo } = useAuth();
-  const navigate = useNavigate();
-  const [demoLoading, setDemoLoading] = useState(false);
-  const [demoError, setDemoError] = useState<string | null>(null);
   const [userWaving, setUserWaving] = useState(false);
-
-  const openDemo = async () => {
-    setDemoLoading(true);
-    setDemoError(null);
-    try {
-      await startDemo('student');
-      navigate('/student');
-    } catch (error) {
-      setDemoError(error instanceof Error ? error.message : t('demoStartError'));
-    } finally {
-      setDemoLoading(false);
-    }
-  };
 
   const handleWave = useCallback(() => {
     setUserWaving(true);
@@ -66,14 +48,6 @@ export function WelcomePage() {
               <Link to="/auth?portal=student" className="primary-button"><GraduationCap size={18} /> {t('studentPortal')} <ArrowRight size={16} /></Link>
               <Link to="/auth?portal=teacher" className="secondary-button"><BookOpenCheck size={17} /> {t('teacherPortal')}</Link>
             </div>
-            {demoEnabled && (
-              <div style={{ marginTop: 12 }}>
-                <button type="button" className="secondary-button" disabled={demoLoading} onClick={() => void openDemo()}>
-                  {demoLoading ? t('demoStarting') : t('localStudentDemo')}
-                </button>
-                {demoError && <p className="error-panel" role="alert">{demoError}</p>}
-              </div>
-            )}
           </div>
           <div className="welcome-art" aria-label="Mitra AI learning companion illustration">
             <LandingWaveDetector onWave={handleWave} />

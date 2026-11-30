@@ -108,6 +108,7 @@ export function MitraFocusMonitor({ language }: MitraFocusMonitorProps) {
     setStatus(t('focusStarting'));
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      streamRef.current = stream;
       const vision = await FilesetResolver.forVisionTasks(WASM_URL);
       const options = {
         baseOptions: { modelAssetPath: MODEL_URL, delegate: 'GPU' as const },
@@ -126,7 +127,6 @@ export function MitraFocusMonitor({ language }: MitraFocusMonitorProps) {
           baseOptions: { modelAssetPath: MODEL_URL, delegate: 'CPU' },
         });
       }
-      streamRef.current = stream;
       landmarkerRef.current = landmarker;
       const video = videoRef.current;
       if (!video) throw new Error('Camera preview is unavailable.');
@@ -137,10 +137,15 @@ export function MitraFocusMonitor({ language }: MitraFocusMonitorProps) {
       animationFrameRef.current = requestAnimationFrame(monitorFrame);
     } catch (reason) {
       streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
       landmarkerRef.current?.close();
       landmarkerRef.current = null;
       setState('error');
-      setStatus(reason instanceof DOMException && reason.name === 'NotAllowedError' ? t('focusPermissionDenied') : t('focusStartFailed'));
+      setStatus(reason instanceof DOMException && reason.name === 'NotAllowedError'
+        ? t('focusPermissionDenied')
+        : reason instanceof DOMException && ['NotReadableError', 'AbortError'].includes(reason.name)
+          ? t('focusCameraInUse')
+          : t('focusStartFailed'));
     }
   };
 
