@@ -1,1 +1,7 @@
--r backend/requirements.txt
+fastapi==0.143.0
+uvicorn[standard]==0.54.0
+sqlalchemy==2.1.4
+pydantic==2.11.7
+python-dotenv==1.1.1
+PyJWT[crypto]>=2.10,<3
+psycopg[binary]>=3.2,<4
