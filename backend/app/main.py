@@ -33,25 +33,37 @@ bearer_scheme = HTTPBearer(auto_error=False)
 DEMO_USER_ID = "local-demo-student"
 DEMO_TEACHER_USER_ID = "local-demo-teacher"
 DEMO_SESSION_TTL_SECONDS = 12 * 60 * 60
+CREDENTIAL_TOKEN_ISSUER = "sikhyasetu"
+CREDENTIAL_TOKEN_AUDIENCE = "sikhyasetu-users"
+PRODUCTION_PASSWORD_MIN_LENGTH = 12
 _demo_sessions: dict[str, tuple[float, dict[str, Any]]] = {}
+
+allowed_origins = {
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:4173",
+    "http://127.0.0.1:4173",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:5174",
+    "http://127.0.0.1:5174",
+}
+allowed_origins.update(
+    origin.strip().rstrip("/")
+    for origin in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+)
+vercel_url = os.getenv("VERCEL_URL", "").strip()
+if vercel_url:
+    allowed_origins.add(vercel_url if "://" in vercel_url else f"https://{vercel_url}")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:4173",
-        "http://127.0.0.1:4173",
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:5174",
-        "http://127.0.0.1:5174",
-    ],
+    allow_origins=sorted(allowed_origins),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-init_db()
 
 
 def get_db():
@@ -79,6 +91,43 @@ def is_local_request(request: Request) -> bool:
     return client_host in {"127.0.0.1", "::1", "localhost"}
 
 
+def _credential_token_claims(token: str) -> dict[str, Any] | None:
+    try:
+        unverified_claims = jwt.decode(
+            token,
+            algorithms=["HS256"],
+            options={"verify_signature": False, "verify_exp": False},
+        )
+    except jwt.InvalidTokenError:
+        return None
+    if unverified_claims.get("iss") != CREDENTIAL_TOKEN_ISSUER:
+        return None
+
+    secret = os.getenv("AUTH_JWT_SECRET", "").strip()
+    if len(secret.encode("utf-8")) < 32:
+        raise HTTPException(status_code=503, detail="Production credential sign-in is not configured.")
+    try:
+        claims = jwt.decode(
+            token,
+            secret,
+            algorithms=["HS256"],
+            audience=CREDENTIAL_TOKEN_AUDIENCE,
+            issuer=CREDENTIAL_TOKEN_ISSUER,
+        )
+    except jwt.ExpiredSignatureError as exc:
+        raise HTTPException(status_code=401, detail="Your sign-in session has expired.") from exc
+    except jwt.InvalidTokenError as exc:
+        logger.warning("Credential JWT validation failed: %s", type(exc).__name__)
+        raise HTTPException(status_code=401, detail="The sign-in token is invalid.") from exc
+
+    app_metadata = claims.get("app_metadata")
+    if not isinstance(claims.get("sub"), str) or not claims["sub"]:
+        raise HTTPException(status_code=401, detail="The sign-in token has no user identity.")
+    if not isinstance(app_metadata, dict) or app_metadata.get("role") not in {"student", "teacher"}:
+        raise HTTPException(status_code=401, detail="The sign-in token has an invalid portal role.")
+    return claims
+
+
 def get_current_user(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
@@ -96,6 +145,10 @@ def get_current_user(
             return claims
         else:
             raise HTTPException(status_code=401, detail="Local demo access is not enabled for this request.")
+
+    credential_claims = _credential_token_claims(token)
+    if credential_claims is not None:
+        return credential_claims
 
     supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
     if not supabase_url:
@@ -399,8 +452,7 @@ def login_with_credentials(
     request: Request,
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    if not local_demo_enabled() or not is_local_request(request):
-        raise HTTPException(status_code=404, detail="Credential sign-in is available only in local development.")
+    local_login = local_demo_enabled() and is_local_request(request)
 
     role_settings = {
         "student": (os.getenv("STUDENT_LOGIN_USER_ID", ""), os.getenv("STUDENT_LOGIN_PASSWORD", "")),
@@ -408,7 +460,22 @@ def login_with_credentials(
     }
     configured_user_id, configured_password = role_settings[payload.portal]
     if not configured_user_id or not configured_password:
-        raise HTTPException(status_code=503, detail="Local credential sign-in is not configured on the server.")
+        raise HTTPException(status_code=503, detail="Credential sign-in is not configured on the server.")
+
+    auth_secret = ""
+    if not local_login:
+        auth_secret = os.getenv("AUTH_JWT_SECRET", "").strip()
+        if len(auth_secret.encode("utf-8")) < 32:
+            raise HTTPException(
+                status_code=503,
+                detail="Production credential sign-in requires an AUTH_JWT_SECRET with at least 32 characters.",
+            )
+        if len(configured_password) < PRODUCTION_PASSWORD_MIN_LENGTH:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Production account passwords must be at least {PRODUCTION_PASSWORD_MIN_LENGTH} characters.",
+            )
+
     if not (
         compare_digest(payload.user_id.encode("utf-8"), configured_user_id.encode("utf-8"))
         and compare_digest(payload.password.encode("utf-8"), configured_password.encode("utf-8"))
@@ -422,15 +489,25 @@ def login_with_credentials(
     else:
         ensure_local_demo_profile(db, "Biswasmita")
 
-    token = secrets.token_urlsafe(32)
-    expires_at = time() + DEMO_SESSION_TTL_SECONDS
+    expires_at = int(time()) + DEMO_SESSION_TTL_SECONDS
     claims = {
         "sub": user_id,
         "email": f"{payload.user_id}@localhost",
         "app_metadata": {"role": payload.portal},
-        "demo": True,
     }
-    _demo_sessions[token] = (expires_at, claims)
+    if local_login:
+        token = secrets.token_urlsafe(32)
+        claims["demo"] = True
+        _demo_sessions[token] = (expires_at, claims)
+    else:
+        now = int(time())
+        claims.update({
+            "iss": CREDENTIAL_TOKEN_ISSUER,
+            "aud": CREDENTIAL_TOKEN_AUDIENCE,
+            "iat": now,
+            "exp": expires_at,
+        })
+        token = jwt.encode(claims, auth_secret, algorithm="HS256")
     return {
         "access_token": token,
         "expires_at": expires_at,

@@ -10,6 +10,7 @@ _test_directory = Path(tempfile.mkdtemp(prefix="sikhyasetu-tests-"))
 os.environ["DATABASE_URL"] = f"sqlite:///{(_test_directory / 'test.db').as_posix()}"
 os.environ.pop("SUPABASE_URL", None)
 os.environ.pop("SUPABASE_JWT_SECRET", None)
+os.environ.pop("AUTH_JWT_SECRET", None)
 os.environ.pop("GEMINI_API_KEY", None)
 atexit.register(shutil.rmtree, _test_directory, ignore_errors=True)
 
@@ -19,7 +20,7 @@ from fastapi.testclient import TestClient
 
 from app.agent import build_lesson, build_recommendation, evaluate_answers
 import app.main as main_module
-from app.database import SessionLocal
+from app.database import SessionLocal, init_db, normalize_database_url
 from app.main import DEMO_USER_ID, _demo_sessions, app, get_current_user
 from app.models import LearningEvent, QuizAttempt, SkillProgress, Student
 
@@ -30,7 +31,9 @@ client = TestClient(app)
 def clear_dependency_overrides(monkeypatch: pytest.MonkeyPatch):
     app.dependency_overrides.clear()
     _demo_sessions.clear()
+    monkeypatch.delenv("AUTH_JWT_SECRET", raising=False)
     monkeypatch.setenv("GEMINI_API_KEY", "")
+    init_db()
     with SessionLocal() as db:
         db.query(QuizAttempt).delete(synchronize_session=False)
         db.query(LearningEvent).delete(synchronize_session=False)
@@ -103,6 +106,15 @@ def test_health_check_reports_configured_gemini(monkeypatch: pytest.MonkeyPatch)
     response = client.get("/api/health")
     assert response.status_code == 200
     assert response.json()["ai_available"] is True
+
+
+def test_postgres_urls_use_the_psycopg_driver() -> None:
+    assert normalize_database_url("postgres://user:pass@db.example.test/app") == (
+        "postgresql+psycopg://user:pass@db.example.test/app"
+    )
+    assert normalize_database_url("postgresql://user:pass@db.example.test/app") == (
+        "postgresql+psycopg://user:pass@db.example.test/app"
+    )
 
 
 @pytest.mark.parametrize("origin", [
@@ -211,6 +223,55 @@ def test_local_credential_login_rejects_bad_credentials_and_wrong_portal(
     })
     assert wrong_password.status_code == 401
     assert wrong_portal.status_code == 401
+
+
+def test_production_credential_login_uses_a_stateless_signed_session(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("DEMO_MODE", "false")
+    monkeypatch.setenv("AUTH_JWT_SECRET", "test-only-signing-secret-at-least-32-chars")
+    monkeypatch.setenv("STUDENT_LOGIN_USER_ID", "test-student")
+    monkeypatch.setenv("STUDENT_LOGIN_PASSWORD", "long-test-student-password")
+    monkeypatch.setenv("TEACHER_LOGIN_USER_ID", "test-teacher")
+    monkeypatch.setenv("TEACHER_LOGIN_PASSWORD", "long-test-teacher-password")
+    monkeypatch.setattr("app.main.is_local_request", lambda _request: False)
+
+    login = client.post("/api/auth/login", json={
+        "user_id": "test-student",
+        "password": "long-test-student-password",
+        "portal": "student",
+    })
+
+    assert login.status_code == 200, login.text
+    token = login.json()["access_token"]
+    assert token not in _demo_sessions
+    headers = {"Authorization": f"Bearer {token}"}
+    identity = client.get("/api/auth/me", headers=headers)
+    profile = client.get("/api/student/me", headers=headers)
+    assert identity.status_code == 200, identity.text
+    assert identity.json()["role"] == "student"
+    assert profile.status_code == 200, profile.text
+    assert profile.json()["name"] == "Biswasmita"
+
+
+def test_production_credential_login_rejects_weak_configured_password(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("AUTH_JWT_SECRET", "test-only-signing-secret-at-least-32-chars")
+    monkeypatch.setenv("STUDENT_LOGIN_USER_ID", "test-student")
+    monkeypatch.setenv("STUDENT_LOGIN_PASSWORD", "short")
+    monkeypatch.setattr("app.main.is_local_request", lambda _request: False)
+
+    response = client.post("/api/auth/login", json={
+        "user_id": "test-student",
+        "password": "short",
+        "portal": "student",
+    })
+
+    assert response.status_code == 503
+    assert "at least 12 characters" in response.json()["detail"]
 
 
 def test_enabled_local_demo_uses_a_persistent_isolated_student(

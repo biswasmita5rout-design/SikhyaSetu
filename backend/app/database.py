@@ -1,14 +1,32 @@
+from typing import Any
+
 from sqlalchemy import create_engine, inspect
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.pool import NullPool
 
-from app.config import DATABASE_URL
+from app.config import DATABASE_URL, IS_VERCEL_DEPLOYMENT
 
 
 class Base(DeclarativeBase):
     pass
 
 
-engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+def normalize_database_url(database_url: str) -> str:
+    if database_url.startswith("postgres://"):
+        return database_url.replace("postgres://", "postgresql+psycopg://", 1)
+    if database_url.startswith("postgresql://"):
+        return database_url.replace("postgresql://", "postgresql+psycopg://", 1)
+    return database_url
+
+
+database_url = normalize_database_url(DATABASE_URL)
+engine_options: dict[str, Any] = {"pool_pre_ping": True}
+if database_url.startswith("sqlite:"):
+    engine_options["connect_args"] = {"check_same_thread": False}
+elif IS_VERCEL_DEPLOYMENT:
+    engine_options["poolclass"] = NullPool
+
+engine = create_engine(database_url, **engine_options)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 
